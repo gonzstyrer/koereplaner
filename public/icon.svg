@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0F172A" />
+  <rect x="44" y="44" width="424" height="424" rx="84" fill="#F59E0B" />
+  <text
+    x="50%"
+    y="54%"
+    dominant-baseline="middle"
+    text-anchor="middle"
+    fill="#0F172A"
+    font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    font-weight="900"
+    font-size="220"
+    letter-spacing="-10"
+  >NT</text>
+</svg>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="da">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f172a" />
+    <title>NT Køreplaner – Nordjyllands Trafikselskab</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="styles.css?v=8" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">NT</div>
+          <div>
+            <h1>NT Køreplaner</h1>
+            <p class="subtitle">Alle busser &amp; regionaltog i Nordjylland – ét klik til køreplanen</p>
+          </div>
+        </div>
+        <div class="header-meta">
+          <span id="feedValidity" class="meta-pill">Indlæser GTFS-data…</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <section class="toolbar" aria-label="Søgning og kategorier">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <line x1="20" y1="20" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Søg linje, by, kommune eller stoppested (fx 2, 973X, Aars, Lufthavn)…"
+            autocomplete="off"
+            aria-label="Søg i køreplaner"
+          />
+          <button id="clearSearchBtn" class="clear-search" type="button" hidden aria-label="Ryd søgning">×</button>
+        </div>
+
+        <nav class="category-tabs" aria-label="Vælg bustype">
+          <button class="cat-tab active" data-category="all" type="button">
+            <span>Alle</span>
+            <span class="cat-count" id="count-all">–</span>
+          </button>
+          <button class="cat-tab cat-bybus" data-category="bybus" type="button">
+            <span class="dot"></span>
+            <span>Bybus</span>
+            <span class="cat-count" id="count-bybus">–</span>
+          </button>
+          <button class="cat-tab cat-regional" data-category="regional" type="button">
+            <span class="dot"></span>
+            <span>Regional</span>
+            <span class="cat-count" id="count-regional">–</span>
+          </button>
+          <button class="cat-tab cat-lokal" data-category="lokal" type="button">
+            <span class="dot"></span>
+            <span>Lokal</span>
+            <span class="cat-count" id="count-lokal">–</span>
+          </button>
+          <button class="cat-tab cat-xbus" data-category="xbus" type="button">
+            <span class="dot"></span>
+            <span>Xbus</span>
+            <span class="cat-count" id="count-xbus">–</span>
+          </button>
+          <button class="cat-tab cat-natbus" data-category="natbus" type="button">
+            <span class="dot"></span>
+            <span>Natbus</span>
+            <span class="cat-count" id="count-natbus">–</span>
+          </button>
+          <button class="cat-tab cat-telebus" data-category="telebus" type="button">
+            <span class="dot"></span>
+            <span>Telebus</span>
+            <span class="cat-count" id="count-telebus">–</span>
+          </button>
+        </nav>
+      </section>
+
+      <section id="favoritesSection" class="route-section favorites-section" hidden>
+        <div class="section-header">
+          <div class="section-title-group">
+            <span class="section-pill pill-fav">★ Favoritter</span>
+            <h2>Mine gemte linjer</h2>
+          </div>
+          <span class="section-meta" id="favCount"></span>
+        </div>
+        <div id="favoritesGrid" class="route-grid"></div>
+      </section>
+
+      <div id="sectionsContainer" class="sections-container" aria-live="polite">
+        <div class="loading-state">Indlæser køreplaner fra NT…</div>
+      </div>
+
+      <div id="emptySearch" class="empty-state" hidden>
+        <p class="empty-title">Ingen linjer matchede din søgning</p>
+        <p class="empty-sub">Prøv et andet rutenummer, en by eller et stoppested.</p>
+        <button id="resetFiltersBtn" class="btn-secondary" type="button">Nulstil søgning</button>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>Datakilde: Rejseplanen Labs (GTFS, Nordjyllands Trafikselskab / NT).</span>
+        <span>Opdateres med <code>npm run update:gtfs</code></span>
+      </div>
+    </footer>
+
+    <!-- Køreplan Popup Modal -->
+    <div id="modalBackdrop" class="modal-backdrop" hidden>
+      <div
+        id="timetableModal"
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modalRouteTitle"
+      >
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <span id="modalRouteBadge" class="modal-route-badge">–</span>
+            <div class="modal-title-text">
+              <div class="modal-title-row">
+                <h2 id="modalRouteTitle">Indlæser…</h2>
+                <span id="modalSubtypeBadge" class="sub-badge" hidden></span>
+              </div>
+              <p id="modalRouteSubtitle" class="modal-subtitle"></p>
+            </div>
+          </div>
+          <div class="modal-header-actions">
+            <button id="modalFavBtn" class="icon-btn" type="button" title="Gem som favorit" aria-label="Gem som favorit">
+              ☆
+            </button>
+            <button id="modalPrintBtn" class="icon-btn" type="button" title="Udskriv køreplan" aria-label="Udskriv køreplan">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 6 2 18 2 18 9" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+            </button>
+            <button id="modalCloseBtn" class="icon-btn close-btn" type="button" title="Luk (Esc)" aria-label="Luk køreplan">
+              ×
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-controls">
+          <div id="directionSwitch" class="direction-switch" role="tablist" aria-label="Vælg retning"></div>
+
+          <div class="controls-row">
+            <div class="day-pills" role="group" aria-label="Vælg dagtype">
+              <button class="day-pill active" data-day="today" type="button">I dag</button>
+              <button class="day-pill" data-day="weekday" type="button">Hverdag</button>
+              <button class="day-pill" data-day="saturday" type="button">Lørdag</button>
+              <button class="day-pill" data-day="sunday" type="button">Søndag</button>
+              <label class="date-picker-wrap" title="Vælg specifik dato">
+                <input id="modalDateInput" type="date" aria-label="Vælg dato" />
+              </label>
+            </div>
+
+            <div class="modal-right-controls">
+              <label class="toggle-upcoming" id="nightToggleWrap" hidden>
+                <input id="onlyNightChk" type="checkbox" />
+                <span>Kun natafgange</span>
+              </label>
+              <label class="toggle-upcoming" id="upcomingToggleWrap">
+                <input id="onlyUpcomingChk" type="checkbox" />
+                <span>Kun kommende</span>
+              </label>
+              <input
+                id="stopFilterInput"
+                class="stop-filter-input"
+                type="search"
+                placeholder="Find stoppested…"
+                aria-label="Filtrer stoppesteder"
+              />
+            </div>
+          </div>
+
+          <div id="modalNotice" class="modal-notice" hidden></div>
+          <div id="selectedStopBar" class="selected-stop-bar" hidden></div>
+        </div>
+
+        <div id="modalBody" class="modal-body">
+          <div class="loading-state">Henter køreplan…</div>
+        </div>
+
+        <div class="modal-footer">
+          <span id="modalDateInfo" class="modal-footer-info"></span>
+          <span class="modal-footer-hint">Tip: Klik på et stoppested for at se alle afgange derfra</span>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="app.js?v=4"></script>
+  </body>
+</html>

@@ -1,0 +1,55 @@
+name: Byg Android APK (NT Køreplaner)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Opdater GTFS-data før APK-byg
+        run: npm run update:gtfs
+
+      - name: Opsæt Capacitor Android-projekt
+        run: |
+          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          cat > capacitor.config.json << 'EOF'
+          {
+            "appId": "dk.nt.koereplaner",
+            "appName": "NT Køreplaner",
+            "webDir": "public",
+            "bundledWebRuntime": false
+          }
+          EOF
+          npx cap add android
+          npx cap copy android
+
+      - name: Byg Debug APK med Gradle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload NT-Koereplaner.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: NT-Koereplaner-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

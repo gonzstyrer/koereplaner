@@ -1,0 +1,49 @@
+name: Deploy NT Køreplaner til GitHub Pages
+
+on:
+  push:
+    branches: ['main']
+  schedule:
+    # Opdaterer automatisk køreplaner fra Rejseplanen Labs hver mandag kl. 04:00 UTC
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages'
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Opdater GTFS-køreplaner fra Rejseplanen Labs
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: npm run update:gtfs
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: 'public'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

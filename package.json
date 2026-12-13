@@ -1,0 +1,12 @@
+{
+  "name": "nt-koereplaner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hurtig knap-oversigt over alle køreplaner i NT-området (Nordjyllands Trafikselskab) baseret på GTFS",
+  "scripts": {
+    "build:data": "node scripts/build-gtfs.mjs",
+    "update:gtfs": "node scripts/update-gtfs.mjs",
+    "serve": "node scripts/serve.mjs"
+  }
+}
