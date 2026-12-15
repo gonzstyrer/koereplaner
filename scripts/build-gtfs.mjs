@@ -136,13 +136,14 @@ function classifyRoute(route, sampleText) {
     };
   }
 
-  // 2. Telebusser / Bestillingsruter (GTFS route_type 715 eller Flex *F)
+  // 2. Telebusser / Bestillingsruter (GTFS route_type 715 eller Flex *F) -> samlet under Lokal
   if (isTele || isFlex) {
     return {
-      category: 'telebus',
+      category: 'lokal',
       area: detectKommune(num ?? 0, sampleText),
       subtype: isFlex ? 'Flex-/telebus' : 'Telebus',
-      badge: isFlex ? 'Flex' : 'Bestil',
+      badge: isFlex ? 'Flex' : 'Telebus',
+      isTele: true,
     };
   }
 
@@ -649,6 +650,7 @@ async function main() {
       category: meta.category,
       categories,
       hasNightTrips,
+      isTele: Boolean(meta.isTele),
       area: meta.area,
       subtype: meta.subtype,
       badge: meta.badge,
@@ -668,6 +670,7 @@ async function main() {
     // Pick key search terms (area, headsigns, distinct stop names)
     const searchStops = [...allShortStopNames].slice(0, 60).join(' | ');
     const nightKeyword = categories.includes('natbus') ? ' natbus nat' : '';
+    const teleKeyword = meta.isTele ? ' telebus bestil flex' : '';
 
     indexRoutes.push({
       id: route.id,
@@ -675,13 +678,14 @@ async function main() {
       category: meta.category,
       categories,
       hasNightTrips,
+      isTele: Boolean(meta.isTele),
       area: meta.area,
       subtype: meta.subtype,
       badge: meta.badge,
       summary,
       tripCount: validTrips.length,
       dirCount: directions.length,
-      search: `${route.shortName} ${meta.area} ${meta.subtype}${nightKeyword} ${summary} ${headsigns.join(' ')} ${searchStops}`.toLowerCase(),
+      search: `${route.shortName} ${meta.area} ${meta.subtype}${nightKeyword}${teleKeyword} ${summary} ${headsigns.join(' ')} ${searchStops}`.toLowerCase(),
     });
   }
 
@@ -701,7 +705,6 @@ async function main() {
     lokal: indexRoutes.filter((r) => r.categories.includes('lokal')).length,
     xbus: indexRoutes.filter((r) => r.categories.includes('xbus')).length,
     natbus: indexRoutes.filter((r) => r.categories.includes('natbus')).length,
-    telebus: indexRoutes.filter((r) => r.categories.includes('telebus')).length,
   };
 
   const indexPayload = {

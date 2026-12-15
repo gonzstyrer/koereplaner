@@ -14,8 +14,8 @@ const CATEGORY_META = {
     allAreaLabel: 'Alle områder',
   },
   lokal: {
-    label: 'Lokal',
-    title: 'Lokalbusser & Skoleruter',
+    label: 'Lokal & Telebus',
+    title: 'Lokalbusser, Skoleruter & Telebusser',
     pillClass: 'pill-lokal',
     showAreaChips: true,
     allAreaLabel: 'Alle kommuner',
@@ -34,22 +34,15 @@ const CATEGORY_META = {
     showAreaChips: false,
     allAreaLabel: 'Alle',
   },
-  telebus: {
-    label: 'Telebus',
-    title: 'Telebusser & Bestillingsruter',
-    pillClass: 'pill-telebus',
-    showAreaChips: true,
-    allAreaLabel: 'Alle kommuner',
-  },
 };
 
-const CATEGORY_ORDER = ['bybus', 'regional', 'lokal', 'xbus', 'natbus', 'telebus'];
+const CATEGORY_ORDER = ['bybus', 'regional', 'lokal', 'xbus', 'natbus'];
 const FAV_STORAGE_KEY = 'nt_koereplaner_favs_v1';
 
 const state = {
   index: null,
   activeCategory: 'all',
-  areaFilter: { bybus: 'all', regional: 'all', lokal: 'all', xbus: 'all', natbus: 'all', telebus: 'all' },
+  areaFilter: { bybus: 'all', regional: 'all', lokal: 'all', xbus: 'all', natbus: 'all' },
   searchQuery: '',
   favorites: new Set(),
   routeCache: new Map(),
@@ -292,6 +285,7 @@ function toggleFavorite(routeId) {
 
 function getBadgeClass(route) {
   if (route.subtype === 'Plusbus') return 'cat-plusbus';
+  if (route.isTele || route.badge === 'Telebus' || route.badge === 'Flex') return 'cat-telebus';
   return `cat-${route.category}`;
 }
 
@@ -374,7 +368,7 @@ function createRouteButton(route, sectionCat = null) {
   btn.appendChild(top);
   btn.appendChild(summary);
 
-  if (route.category === 'lokal' || route.category === 'regional' || route.category === 'natbus' || route.category === 'telebus' || inNatbusAsXbus) {
+  if (route.category === 'lokal' || route.category === 'regional' || route.category === 'natbus' || inNatbusAsXbus) {
     const areaLine = document.createElement('div');
     areaLine.className = 'route-area-line';
     areaLine.textContent = inNatbusAsXbus ? 'Natkørsel (fre/lør nat)' : route.area;
@@ -603,7 +597,7 @@ async function openRouteModal(routeId, updateHash = true, options = {}) {
     updateModalFavButton();
 
     // Notice for Telebus / Bestil
-    if (route.category === 'telebus' || route.badge === 'Telebus' || route.badge === 'Bestil' || route.badge === 'Flex') {
+    if (route.isTele || route.badge === 'Telebus' || route.badge === 'Bestil' || route.badge === 'Flex') {
       els.modalNotice.textContent =
         'Bemærk: Dette er en telebus / bestillingsrute. Turen kører kun ved forudgående bestilling hos NT.';
       els.modalNotice.hidden = false;
@@ -948,7 +942,7 @@ function bindEvents() {
   els.resetFiltersBtn.addEventListener('click', () => {
     state.searchQuery = '';
     state.activeCategory = 'all';
-    state.areaFilter = { bybus: 'all', regional: 'all', lokal: 'all', xbus: 'all', natbus: 'all', telebus: 'all' };
+    state.areaFilter = { bybus: 'all', regional: 'all', lokal: 'all', xbus: 'all', natbus: 'all' };
     els.searchInput.value = '';
     els.clearSearchBtn.hidden = true;
     els.catTabs.forEach((t) => t.classList.toggle('active', t.dataset.category === 'all'));
