@@ -626,7 +626,9 @@ body.modal-open {
   box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
   animation: modalIn 0.16s ease-out;
 }
 
@@ -649,6 +651,7 @@ body.modal-open {
   padding: 16px 20px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
+  flex-shrink: 0;
 }
 
 .modal-title-wrap {
@@ -747,6 +750,7 @@ body.modal-open {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .direction-switch {
@@ -1008,8 +1012,9 @@ body.modal-open {
 
 /* Modal Body & Timetable Table */
 .modal-body {
-  flex: 1 1 auto;
-  overflow: auto;
+  flex: 1 0 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
   position: relative;
   background: var(--surface);
 }
@@ -1146,6 +1151,7 @@ body.modal-open {
   flex-wrap: wrap;
   font-size: 0.8rem;
   color: var(--text-soft);
+  flex-shrink: 0;
 }
 
 /* Mobile Responsive */

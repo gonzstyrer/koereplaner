@@ -537,6 +537,7 @@ function updateModalFavButton() {
 async function openRouteModal(routeId, updateHash = true, options = {}) {
   els.modalBackdrop.hidden = false;
   document.body.classList.add('modal-open');
+  els.timetableModal.scrollTop = 0;
   els.modalBody.innerHTML = '<div class="loading-state">Henter køreplan…</div>';
   els.selectedStopBar.hidden = true;
   els.modalNotice.hidden = true;
@@ -553,7 +554,7 @@ async function openRouteModal(routeId, updateHash = true, options = {}) {
   els.stopFilterInput.value = '';
 
   if (updateHash) {
-    history.replaceState(null, '', `#route=${encodeURIComponent(routeId)}`);
+    history.pushState({ modalRoute: routeId }, '', `#route=${encodeURIComponent(routeId)}`);
   }
 
   try {
@@ -619,12 +620,16 @@ async function openRouteModal(routeId, updateHash = true, options = {}) {
   }
 }
 
-function closeRouteModal() {
+function closeRouteModal(fromPopState = false) {
   els.modalBackdrop.hidden = true;
   document.body.classList.remove('modal-open');
   state.currentRoute = null;
-  if (location.hash.startsWith('#route=')) {
-    history.replaceState(null, '', location.pathname + location.search);
+  if (!fromPopState && location.hash.startsWith('#route=')) {
+    if (history.state && history.state.modalRoute) {
+      history.back();
+    } else {
+      history.replaceState(null, '', location.pathname + location.search);
+    }
   }
 }
 
@@ -984,9 +989,15 @@ function bindEvents() {
   });
 
   // Modal controls
-  els.modalCloseBtn.addEventListener('click', closeRouteModal);
+  els.modalCloseBtn.addEventListener('click', () => closeRouteModal());
   els.modalBackdrop.addEventListener('click', (e) => {
     if (e.target === els.modalBackdrop) closeRouteModal();
+  });
+
+  window.addEventListener('popstate', () => {
+    if (!els.modalBackdrop.hidden && !location.hash.startsWith('#route=')) {
+      closeRouteModal(true);
+    }
   });
 
   els.modalFavBtn.addEventListener('click', () => {
