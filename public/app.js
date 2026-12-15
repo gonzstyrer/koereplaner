@@ -82,6 +82,8 @@ const els = {
   modalCloseBtn: document.getElementById('modalCloseBtn'),
   directionSwitch: document.getElementById('directionSwitch'),
   dayPills: document.querySelectorAll('.day-pill'),
+  datePickerBtn: document.getElementById('datePickerBtn'),
+  datePickerLabel: document.getElementById('datePickerLabel'),
   modalDateInput: document.getElementById('modalDateInput'),
   nightToggleWrap: document.getElementById('nightToggleWrap'),
   onlyNightChk: document.getElementById('onlyNightChk'),
@@ -637,7 +639,7 @@ function renderDirectionButtons() {
     btn.className = `dir-btn ${idx === state.currentDirIdx ? 'active' : ''}`;
     btn.setAttribute('role', 'tab');
     btn.setAttribute('aria-selected', String(idx === state.currentDirIdx));
-    btn.innerHTML = `<span aria-hidden="true">${idx === 0 ? '→' : '←'}</span><span>${escapeHtml(dir.label)}</span>`;
+    btn.innerHTML = `<span aria-hidden="true">${idx === 0 ? '→' : '←'}</span><span class="dir-label">${escapeHtml(dir.label)}</span>`;
     btn.addEventListener('click', () => {
       state.currentDirIdx = idx;
       state.selectedStopIdx = null;
@@ -646,6 +648,22 @@ function renderDirectionButtons() {
     });
     els.directionSwitch.appendChild(btn);
   });
+
+  // Compact mobile flip button (only shown on narrow screens when route has 2+ directions)
+  if (route.directions.length > 1) {
+    const flipBtn = document.createElement('button');
+    flipBtn.type = 'button';
+    flipBtn.className = 'dir-flip-btn';
+    flipBtn.setAttribute('aria-label', 'Skift retning');
+    flipBtn.innerHTML = '<span aria-hidden="true">⇄</span><span>Skift</span>';
+    flipBtn.addEventListener('click', () => {
+      state.currentDirIdx = (state.currentDirIdx + 1) % route.directions.length;
+      state.selectedStopIdx = null;
+      renderDirectionButtons();
+      renderTimetable();
+    });
+    els.directionSwitch.appendChild(flipBtn);
+  }
 }
 
 function syncDayControls() {
@@ -654,7 +672,10 @@ function syncDayControls() {
   });
   if (state.selectedDate) {
     els.modalDateInput.value = toInputDate(state.selectedDate);
+    const shortLbl = state.selectedDate.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' });
+    els.datePickerLabel.textContent = state.dayMode === 'custom' ? shortLbl : shortLbl;
   }
+  els.datePickerBtn.classList.toggle('active', state.dayMode === 'custom');
   const now = new Date();
   const isToday = state.selectedDate && isSameCalendarDay(state.selectedDate, now);
   els.upcomingToggleWrap.style.display = isToday ? 'inline-flex' : 'none';
@@ -900,15 +921,19 @@ function renderTimetable() {
   els.modalBody.innerHTML = '';
   els.modalBody.appendChild(table);
 
-  // Smoothly scroll horizontally to "Næste" column on Today
-  if (nextTripIdx > 2) {
-    requestAnimationFrame(() => {
+  // Smoothly align "Næste" column flush right next to sticky Stoppested column (no half-clipped column!)
+  if (nextTripIdx > 0) {
+    const scrollToNext = () => {
       const nextTh = table.querySelector('th[data-next-col="true"]');
       if (nextTh) {
-        const stopColWidth = stopHead.getBoundingClientRect().width;
-        const targetScroll = Math.max(0, nextTh.offsetLeft - stopColWidth - 40);
+        const stopColWidth = stopHead.offsetWidth || stopHead.getBoundingClientRect().width;
+        const targetScroll = Math.max(0, nextTh.offsetLeft - stopColWidth);
         els.modalBody.scrollLeft = targetScroll;
       }
+    };
+    requestAnimationFrame(() => {
+      scrollToNext();
+      requestAnimationFrame(scrollToNext);
     });
   }
 }
