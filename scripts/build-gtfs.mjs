@@ -498,11 +498,16 @@ async function main() {
   const { headers: sHead, rows: sRows } = readCsvSync(path.join(RAW_DIR, 'stops.txt'));
   const sIdx = Object.fromEntries(sHead.map((h, i) => [h, i]));
 
-  const stopNames = new Map();
+  const stopInfo = new Map();
   for (const row of sRows) {
     const sid = row[sIdx.stop_id];
     if (!usedStopIds.has(sid)) continue;
-    stopNames.set(sid, row[sIdx.stop_name]);
+    const lat = Number(row[sIdx.stop_lat]);
+    const lon = Number(row[sIdx.stop_lon]);
+    stopInfo.set(sid, {
+      name: row[sIdx.stop_name],
+      coord: Number.isFinite(lat) && Number.isFinite(lon) ? [Math.round(lat * 1e5) / 1e5, Math.round(lon * 1e5) / 1e5] : null,
+    });
   }
 
   fs.rmSync(ROUTES_OUT_DIR, { recursive: true, force: true });
@@ -524,8 +529,8 @@ async function main() {
     const headsigns = [...new Set(validTrips.map((t) => t.headsign).filter(Boolean))];
     const firstLastStops = [];
     for (const t of validTrips.slice(0, 20)) {
-      firstLastStops.push(stopNames.get(t.stops[0].stopId) || '');
-      firstLastStops.push(stopNames.get(t.stops[t.stops.length - 1].stopId) || '');
+      firstLastStops.push(stopInfo.get(t.stops[0].stopId)?.name || '');
+      firstLastStops.push(stopInfo.get(t.stops[t.stops.length - 1].stopId)?.name || '');
     }
     const sampleText = [...headsigns, ...firstLastStops].join(' ');
     const meta = classifyRoute(route, sampleText);
@@ -544,10 +549,11 @@ async function main() {
     for (const [dirId, dirTrips] of [...dirMap.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
       const masterStopIds = buildMasterStops(dirTrips);
       const masterStops = masterStopIds.map((id) => {
-        const raw = stopNames.get(id) || id;
+        const info = stopInfo.get(id);
+        const raw = info?.name || id;
         const clean = shortenStopName(raw);
         allShortStopNames.add(clean);
-        return { id, name: clean, fullName: raw };
+        return { id, name: clean, fullName: raw, coord: info?.coord || null };
       });
 
       // Find most frequent start & end stop names for clean direction label
@@ -557,8 +563,8 @@ async function main() {
 
       const serializedTrips = dirTrips.map((t) => {
         routeServiceIds.add(t.serviceId);
-        const s0 = shortenStopName(stopNames.get(t.stops[0].stopId) || '');
-        const s1 = shortenStopName(stopNames.get(t.stops[t.stops.length - 1].stopId) || '');
+        const s0 = shortenStopName(stopInfo.get(t.stops[0].stopId)?.name || '');
+        const s1 = shortenStopName(stopInfo.get(t.stops[t.stops.length - 1].stopId)?.name || '');
         startCounts.set(s0, (startCounts.get(s0) || 0) + 1);
         endCounts.set(s1, (endCounts.get(s1) || 0) + 1);
         if (t.headsign) headsignCounts.set(t.headsign, (headsignCounts.get(t.headsign) || 0) + 1);
@@ -604,6 +610,7 @@ async function main() {
         to: topEnd || topHeadsign,
         headsign: topHeadsign,
         stops: masterStops.map((s) => s.name),
+        coords: masterStops.map((s) => s.coord),
         trips: serializedTrips.map(({ s, h, m, t }) => ({ s, h, m, t })),
       });
     }
