@@ -4,9 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0f172a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="NT Køreplaner" />
     <title>NT Køreplaner – Nordjyllands Trafikselskab</title>
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="styles.css?v=12" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+    <link rel="stylesheet" href="styles.css?v=16" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
   </head>
   <body>
@@ -20,6 +25,19 @@
           </div>
         </div>
         <div class="header-meta">
+          <button
+            id="installAppBtn"
+            class="install-app-btn"
+            type="button"
+            title="Føj NT Køreplaner til din hjemmeskærm"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <rect x="5" y="2" width="14" height="20" rx="2.5" />
+              <path d="M12 7.5v6M9.5 11.2L12 13.7l2.5-2.5" />
+              <line x1="10" y1="18" x2="14" y2="18" />
+            </svg>
+            <span>Føj til hjemmeskærm</span>
+          </button>
           <span id="feedValidity" class="meta-pill">Indlæser GTFS-data…</span>
         </div>
       </div>
@@ -27,19 +45,43 @@
 
     <main class="container main-content">
       <section class="toolbar" aria-label="Søgning og kategorier">
-        <div class="search-box">
-          <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <line x1="20" y1="20" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            id="searchInput"
-            type="search"
-            placeholder="Søg linje, by, kommune eller stoppested (fx 2, 973X, Aars, Lufthavn)…"
-            autocomplete="off"
-            aria-label="Søg i køreplaner"
-          />
-          <button id="clearSearchBtn" class="clear-search" type="button" hidden aria-label="Ryd søgning">×</button>
+        <div class="search-row" id="searchRow">
+          <div class="search-box" id="searchBox">
+            <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="20" y1="20" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              id="searchInput"
+              type="search"
+              placeholder="Søg linje, by, kommune, stoppested eller vognmand (fx 2, 973X, Aars, Keolis)…"
+              autocomplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="searchSuggestions"
+              aria-label="Søg i køreplaner"
+            />
+            <button id="clearSearchBtn" class="clear-search" type="button" hidden aria-label="Ryd søgning">×</button>
+          </div>
+          <button
+            id="nearMeBtn"
+            class="near-me-btn"
+            type="button"
+            aria-pressed="false"
+            title="Find linjer tæt på din nuværende GPS-position"
+          >
+            <svg class="near-me-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <circle cx="12" cy="12" r="7.5" />
+              <line x1="12" y1="2" x2="12" y2="4.5" />
+              <line x1="12" y1="19.5" x2="12" y2="22" />
+              <line x1="2" y1="12" x2="4.5" y2="12" />
+              <line x1="19.5" y1="12" x2="22" y2="12" />
+            </svg>
+            <span id="nearMeBtnText">Nær mig</span>
+          </button>
+          <ul id="searchSuggestions" class="search-suggestions" role="listbox" aria-label="Søgeforslag" hidden></ul>
         </div>
 
         <nav class="category-tabs" aria-label="Vælg bustype">
@@ -73,6 +115,27 @@
             <span class="cat-count" id="count-natbus">–</span>
           </button>
         </nav>
+      </section>
+
+      <section id="nearbySection" class="route-section nearby-section" hidden aria-live="polite">
+        <div class="section-header">
+          <div class="section-title-group">
+            <span class="section-pill pill-nearby">📍 Nær mig</span>
+            <h2 id="nearbyTitle">Linjer i nærheden</h2>
+          </div>
+          <div class="nearby-header-right">
+            <span class="section-meta" id="nearbyMeta"></span>
+            <button id="nearbyRefreshBtn" class="nearby-action-btn" type="button" title="Opdater GPS-position">
+              ↻ Opdater
+            </button>
+            <button id="nearbyCloseBtn" class="nearby-action-btn nearby-close-btn" type="button" title="Luk Nær mig" aria-label="Luk Nær mig">
+              ×
+            </button>
+          </div>
+        </div>
+        <div id="nearbyRadiusChips" class="area-chips nearby-radius-chips" role="group" aria-label="Vælg søgeradius"></div>
+        <div id="nearbyStatus" class="nearby-status" hidden></div>
+        <div id="nearbyGrid" class="route-grid"></div>
       </section>
 
       <section id="favoritesSection" class="route-section favorites-section" hidden>
@@ -187,6 +250,7 @@
             </div>
           </div>
 
+          <div id="modalOperatorBar" class="modal-operator-bar" hidden></div>
           <div id="modalNotice" class="modal-notice" hidden></div>
           <div id="gpsStatusBar" class="gps-status-bar" hidden></div>
           <div id="selectedStopBar" class="selected-stop-bar" hidden></div>
@@ -203,6 +267,31 @@
       </div>
     </div>
 
-    <script type="module" src="app.js?v=8"></script>
+    <!-- Føj til hjemmeskærm Modal -->
+    <div id="installBackdrop" class="modal-backdrop install-backdrop" hidden>
+      <div
+        id="installModal"
+        class="modal install-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="installModalTitle"
+      >
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <div class="brand-badge install-brand-badge" aria-hidden="true">NT</div>
+            <div class="modal-title-text">
+              <h2 id="installModalTitle">Føj til hjemmeskærm</h2>
+              <p class="modal-subtitle">Brug NT Køreplaner som en hurtig app</p>
+            </div>
+          </div>
+          <button id="installCloseBtn" class="icon-btn close-btn" type="button" title="Luk (Esc)" aria-label="Luk vejledning">
+            ×
+          </button>
+        </div>
+        <div id="installModalBody" class="install-modal-body"></div>
+      </div>
+    </div>
+
+    <script type="module" src="app.js?v=14"></script>
   </body>
 </html>
