@@ -423,17 +423,9 @@ function classifyRoute(route, sampleText) {
     };
   }
 
-  // 3. Bybus (1-19 + Aalborg Natbus 21N-27N, except Frederikshavn skoleruter 11-13)
+  // 3. Bybus (1-19 inkl. Frederikshavn 11-13)
   if (num !== null && num >= 1 && num <= 29) {
     const city = detectCityForBybus(sampleText);
-    if (city === 'Frederikshavn' && num >= 11 && num <= 19) {
-      return {
-        category: 'lokal',
-        area: 'Frederikshavn',
-        subtype: 'Skole-/lokalbus',
-        badge: null,
-      };
-    }
     let subtype = 'Bybus';
     let badge = null;
     if (city === 'Aalborg' && sn === '2') {
