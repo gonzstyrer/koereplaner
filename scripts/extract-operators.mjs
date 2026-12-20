@@ -12,6 +12,23 @@ const ROUTES_DIR = path.join(OUT_DIR, 'routes');
 const USE_CACHED = process.argv.includes('--cached');
 const DRY_RUN = process.argv.includes('--dry-run');
 
+// Officiel fallback fra ntrejse.dk/om-nt/vores-partnere til ruter uden PDF eller hvor PDF ikke angiver vognmand
+const FALLBACK_OPERATORS = {
+  // Midtbus Jylland (Telebusser)
+  '30': ['MBJ'], '31': ['MBJ'], '32': ['MBJ'], '33': ['MBJ'], '37': ['MBJ'], '38': ['MBJ'],
+  // Terndrup Taxa & Turistbusser (Telebusser)
+  '34': ['TTT'], '35': ['TTT'], '39': ['TTT'], '40@Aalborg': ['TTT'], '41': ['TTT'],
+  '43': ['TTT'], '44': ['TTT'], '47': ['TTT'], '48': ['TTT'], '49': ['TTT'],
+  // Tide Bus (Aalborg by/ekspres/nat)
+  '18E': ['TID'],
+  '21N': ['TID'], '22N': ['TID'], '23N': ['TID'], '24N': ['TID'],
+  '25N': ['TID'], '26N': ['TID'], '27N': ['TID'],
+  // Øvrige fra vores-partnere hvor PDF ikke gav match
+  '213': ['KEO', 'TTT'],
+  '276': ['KEO', 'SOL'],
+  '470': ['DØS'],
+};
+
 // Canonical operator names and default short codes (matching NT's own PDF abbreviations)
 const KNOWN_OPERATORS = [
   { code: 'TTT', name: 'Terndrup Taxa & Turistbusser', aliases: ['Terndrup Taxa & Turistbusser', 'Terndrup Taxa'] },
@@ -201,6 +218,8 @@ function matchGtfsRouteToNtSchedule(route, details) {
         if (area === 'Aalborg' && (city === 'Aalborg' || sid.startsWith('AA'))) score += 35;
         else if (city && norm(city).includes(norm(area))) score += 35;
         else if (city && !norm(city).includes(norm(area))) score -= 70;
+      } else if (area === 'Aalborg' && (city === 'Aalborg' || sid.startsWith('AA'))) {
+        score += 35;
       }
     }
 
@@ -975,19 +994,60 @@ async function main() {
       }
     }
 
+    // Apply fallback only when PDF parsing yielded no operators (e.g. telebusser uden PDF)
+    if (mergedOperators.size === 0) {
+      const areaKey = `${idxRoute.shortName}@${idxRoute.area}`;
+      const fallbackCodes = FALLBACK_OPERATORS[areaKey] || (idxRoute.shortName !== '40' ? FALLBACK_OPERATORS[idxRoute.shortName] : null);
+      if (fallbackCodes) {
+        for (const fallbackCode of fallbackCodes) {
+          const ko = KNOWN_OPERATORS.find((k) => k.code === fallbackCode);
+          if (ko) mergedOperators.set(ko.code, ko.name);
+        }
+      }
+    }
+
     const operators = [...mergedOperators.entries()]
       .map(([code, name]) => ({ code, name }))
       .sort((a, b) => a.code.localeCompare(b.code, 'da'));
 
-    // Clean any previous operator fields before re-applying
+    // Clean any previous operator / NT info fields before re-applying
     delete routeData.operators;
     delete routeData.operatorMode;
     delete routeData.pdfUrl;
+    delete routeData.ntInfo;
     for (const dir of routeData.directions) {
       for (const tr of dir.trips) delete tr.o;
     }
 
-    if (pdfUrl) routeData.pdfUrl = pdfUrl;
+    if (pdfUrl) {
+      routeData.pdfUrl = pdfUrl;
+    } else if (match?.entry?.item) {
+      const it = match.entry.item;
+      const det = match.entry.detail || {};
+      const topText = String(it.topText || '').replace(/\r\n/g, '\n').trim();
+      const bottomText = String(it.bottomText || '').replace(/\r\n/g, '\n').trim();
+      const description = String(it.routeDescription || '').replace(/\r\n/g, '\n').trim();
+      const title = String(it.routeName || '').trim();
+      if (topText || bottomText || description) {
+        const phoneMatch = `${topText} ${bottomText}`.match(/(?:tlf\.?|telefon)\s*[:.]?\s*(\d{2}\s*\d{2}\s*\d{2}\s*\d{2})/i);
+        const phone = phoneMatch ? phoneMatch[1].replace(/\s+/g, ' ').trim() : '';
+        const outboundLinks = Array.isArray(det.outboundLinks)
+          ? det.outboundLinks
+              .filter((l) => l && l.url)
+              .map((l) => ({ label: String(l.linkText || l.url).trim(), url: String(l.url).trim() }))
+          : [];
+        routeData.ntInfo = {
+          sid: String(it.sid || '').trim(),
+          title,
+          topText,
+          description,
+          bottomText,
+          phone,
+          outboundLinks,
+          ntUrl: 'https://www.ntrejse.dk/din-rejse/find-din-koereplan',
+        };
+      }
+    }
 
     let operatorMode = null;
     let routeMatchedTrips = 0;

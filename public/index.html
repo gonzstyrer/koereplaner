@@ -11,7 +11,7 @@
     <title>NT Køreplaner – Nordjyllands Trafikselskab</title>
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
-    <link rel="stylesheet" href="styles.css?v=18" />
+    <link rel="stylesheet" href="styles.css?v=20" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
   </head>
   <body>
@@ -316,6 +316,41 @@
       </div>
     </div>
 
-    <script type="module" src="app.js?v=16"></script>
+    <!-- NT Telebus-info Modal (til telebusser uden PDF) -->
+    <div id="ntInfoBackdrop" class="modal-backdrop nt-info-backdrop" hidden>
+      <div
+        id="ntInfoModal"
+        class="modal nt-info-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ntInfoTitle"
+      >
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <span id="ntInfoBadge" class="modal-route-badge cat-telebus">–</span>
+            <div class="modal-title-text">
+              <h2 id="ntInfoTitle">NT Telebus-info</h2>
+              <p id="ntInfoSubtitle" class="modal-subtitle"></p>
+            </div>
+          </div>
+          <button id="ntInfoCloseBtn" class="icon-btn close-btn" type="button" title="Luk (Esc)" aria-label="Luk telebus-info">
+            ×
+          </button>
+        </div>
+        <div id="ntInfoBody" class="nt-info-body"></div>
+        <div class="modal-footer nt-info-footer">
+          <a
+            id="ntInfoExternalLink"
+            class="operator-pdf-link"
+            href="https://www.ntrejse.dk/din-rejse/find-din-koereplan"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Åbn på ntrejse.dk ↗</a>
+          <button id="ntInfoDoneBtn" class="btn-secondary" type="button">Tilbage til køreplan</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="app.js?v=19"></script>
   </body>
 </html>

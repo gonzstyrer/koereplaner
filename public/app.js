@@ -97,6 +97,14 @@ const els = {
   installBackdrop: document.getElementById('installBackdrop'),
   installCloseBtn: document.getElementById('installCloseBtn'),
   installModalBody: document.getElementById('installModalBody'),
+  ntInfoBackdrop: document.getElementById('ntInfoBackdrop'),
+  ntInfoBadge: document.getElementById('ntInfoBadge'),
+  ntInfoTitle: document.getElementById('ntInfoTitle'),
+  ntInfoSubtitle: document.getElementById('ntInfoSubtitle'),
+  ntInfoBody: document.getElementById('ntInfoBody'),
+  ntInfoExternalLink: document.getElementById('ntInfoExternalLink'),
+  ntInfoCloseBtn: document.getElementById('ntInfoCloseBtn'),
+  ntInfoDoneBtn: document.getElementById('ntInfoDoneBtn'),
   searchBox: document.getElementById('searchBox'),
   searchInput: document.getElementById('searchInput'),
   clearSearchBtn: document.getElementById('clearSearchBtn'),
@@ -1868,6 +1876,9 @@ async function openRouteModal(routeId, updateHash = true, options = {}) {
     if (route.notice) {
       els.modalNotice.textContent = route.notice;
       els.modalNotice.hidden = false;
+    } else if (route.ntInfo) {
+      // Specific telebus phone + "NT info & tekst ↗" bar is rendered in #modalOperatorBar
+      els.modalNotice.hidden = true;
     } else if (route.isTele || route.badge === 'Telebus' || route.badge === 'Bestil' || route.badge === 'Flex') {
       els.modalNotice.textContent =
         'Bemærk: Dette er en telebus / bestillingsrute. Turen kører kun ved forudgående bestilling hos NT.';
@@ -1995,9 +2006,78 @@ function getOperatorIndexMap(route) {
   return map;
 }
 
+function openNtInfoModal(route) {
+  if (!route || !route.ntInfo || !els.ntInfoBackdrop) return;
+  const info = route.ntInfo;
+
+  els.ntInfoBadge.textContent = route.shortName;
+  els.ntInfoBadge.className = `modal-route-badge ${getBadgeClass(route)}`;
+  els.ntInfoTitle.textContent = info.title || `Linje ${route.shortName} – Telebus-info`;
+  els.ntInfoSubtitle.textContent = `${route.area || 'NT'} · Officiel information fra ntrejse.dk${info.sid ? ` (${info.sid})` : ''}`;
+  els.ntInfoExternalLink.href = info.ntUrl || 'https://www.ntrejse.dk/din-rejse/find-din-koereplan';
+
+  els.ntInfoBody.innerHTML = '';
+
+  if (info.topText || info.phone || (info.outboundLinks && info.outboundLinks.length > 0)) {
+    const box = document.createElement('div');
+    box.className = 'nt-info-highlight';
+    if (info.topText) {
+      const p = document.createElement('p');
+      p.textContent = info.topText;
+      box.appendChild(p);
+    }
+
+    if (info.phone || (info.outboundLinks && info.outboundLinks.length > 0)) {
+      const actions = document.createElement('div');
+      actions.className = 'nt-info-actions';
+      if (info.phone) {
+        const tel = document.createElement('a');
+        tel.className = 'nt-info-call-btn';
+        tel.href = `tel:${info.phone.replace(/\s+/g, '')}`;
+        tel.textContent = `📞 Bestil på tlf. ${info.phone}`;
+        actions.appendChild(tel);
+      }
+      for (const lnk of info.outboundLinks || []) {
+        const a = document.createElement('a');
+        a.className = 'nt-info-ext-btn';
+        a.href = lnk.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = `${lnk.label} ↗`;
+        actions.appendChild(a);
+      }
+      box.appendChild(actions);
+    }
+    els.ntInfoBody.appendChild(box);
+  }
+
+  const bodyText = info.bottomText || info.description || '';
+  if (bodyText) {
+    const textWrap = document.createElement('div');
+    textWrap.className = 'nt-info-text';
+    const blocks = bodyText.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+    for (const block of blocks) {
+      const p = document.createElement('p');
+      p.textContent = block;
+      textWrap.appendChild(p);
+    }
+    els.ntInfoBody.appendChild(textWrap);
+  }
+
+  els.ntInfoBackdrop.hidden = false;
+  els.ntInfoBackdrop.scrollTop = 0;
+}
+
+function closeNtInfoModal() {
+  if (els.ntInfoBackdrop) {
+    els.ntInfoBackdrop.hidden = true;
+  }
+}
+
 function renderOperatorBar(route, activeTrips = []) {
   const ops = route && Array.isArray(route.operators) ? route.operators : [];
-  if (ops.length === 0 && route?.badge !== 'Midttrafik') {
+  const hasNtInfo = Boolean(route && route.ntInfo);
+  if (ops.length === 0 && route?.badge !== 'Midttrafik' && !hasNtInfo) {
     els.modalOperatorBar.hidden = true;
     els.modalOperatorBar.innerHTML = '';
     return;
@@ -2020,6 +2100,17 @@ function renderOperatorBar(route, activeTrips = []) {
     nameEl.className = 'operator-single-name';
     nameEl.textContent = 'Midttrafik (samarbejde med NT)';
     content.appendChild(nameEl);
+  } else if (ops.length === 0 && hasNtInfo) {
+    label.textContent = 'Telebus (bestil):';
+    content.appendChild(label);
+    if (route.ntInfo.phone) {
+      const phoneLink = document.createElement('a');
+      phoneLink.className = 'operator-phone-link';
+      phoneLink.href = `tel:${route.ntInfo.phone.replace(/\s+/g, '')}`;
+      phoneLink.textContent = `📞 ${route.ntInfo.phone}`;
+      phoneLink.title = 'Ring og bestil telebussen';
+      content.appendChild(phoneLink);
+    }
   } else if (ops.length === 1) {
     label.textContent = 'Vognmand:';
     content.appendChild(label);
@@ -2048,6 +2139,25 @@ function renderOperatorBar(route, activeTrips = []) {
     }
   }
 
+  if (ops.length > 0 && hasNtInfo && route.ntInfo.phone) {
+    const bookingGroup = document.createElement('span');
+    bookingGroup.className = 'operator-booking-group';
+
+    const bookingLabel = document.createElement('span');
+    bookingLabel.className = 'operator-bar-label';
+    bookingLabel.textContent = 'Bestil kørsel:';
+    bookingGroup.appendChild(bookingLabel);
+
+    const phoneLink = document.createElement('a');
+    phoneLink.className = 'operator-phone-link';
+    phoneLink.href = `tel:${route.ntInfo.phone.replace(/\s+/g, '')}`;
+    phoneLink.textContent = `📞 ${route.ntInfo.phone}`;
+    phoneLink.title = 'Ring og bestil kørsel med telebussen';
+    bookingGroup.appendChild(phoneLink);
+
+    content.appendChild(bookingGroup);
+  }
+
   els.modalOperatorBar.appendChild(content);
 
   if (route.pdfUrl) {
@@ -2060,6 +2170,14 @@ function renderOperatorBar(route, activeTrips = []) {
     pdfLink.title =
       route.badge === 'Midttrafik' ? 'Åbn køreplaner hos Midttrafik' : 'Åbn officiel PDF-køreplan hos NT';
     els.modalOperatorBar.appendChild(pdfLink);
+  } else if (hasNtInfo) {
+    const infoBtn = document.createElement('button');
+    infoBtn.type = 'button';
+    infoBtn.className = 'operator-pdf-link';
+    infoBtn.textContent = 'NT info & tekst ↗';
+    infoBtn.title = 'Læs fuld telebus-tekst, veje, bestillingstider og ferieplan fra NT';
+    infoBtn.addEventListener('click', () => openNtInfoModal(route));
+    els.modalOperatorBar.appendChild(infoBtn);
   }
 }
 
@@ -2881,9 +2999,23 @@ function bindEvents() {
     });
   }
 
+  if (els.ntInfoCloseBtn) {
+    els.ntInfoCloseBtn.addEventListener('click', closeNtInfoModal);
+  }
+  if (els.ntInfoDoneBtn) {
+    els.ntInfoDoneBtn.addEventListener('click', closeNtInfoModal);
+  }
+  if (els.ntInfoBackdrop) {
+    els.ntInfoBackdrop.addEventListener('click', (e) => {
+      if (e.target === els.ntInfoBackdrop) closeNtInfoModal();
+    });
+  }
+
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && els.installBackdrop && !els.installBackdrop.hidden) {
+    if (e.key === 'Escape' && els.ntInfoBackdrop && !els.ntInfoBackdrop.hidden) {
+      closeNtInfoModal();
+    } else if (e.key === 'Escape' && els.installBackdrop && !els.installBackdrop.hidden) {
       closeInstallModal();
     } else if (e.key === 'Escape' && !els.modalBackdrop.hidden) {
       closeRouteModal();
