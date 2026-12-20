@@ -68,6 +68,44 @@ function timeToMinutes(gtfsTime) {
   return Number(parts[0]) * 60 + Number(parts[1]);
 }
 
+function parseYmdUtcMs(ymd) {
+  return Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8)));
+}
+
+function buildFeedDaysList(feedStart, feedEnd) {
+  const startMs = parseYmdUtcMs(feedStart);
+  const endMs = parseYmdUtcMs(feedEnd);
+  const days = [];
+  for (let ms = startMs; ms <= endMs; ms += 86400000) {
+    const d = new Date(ms);
+    const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+    const jsDay = d.getUTCDay();
+    const gtfsWd = jsDay === 0 ? 6 : jsDay - 1;
+    days.push({ ymd, gtfsWd });
+  }
+  return days;
+}
+
+function isServiceActiveOnYmd(svc, ymd, gtfsWd) {
+  if (!svc) return false;
+  if (svc.rem && svc.rem.includes(ymd)) return false;
+  if (svc.add && svc.add.includes(ymd)) return true;
+  if (ymd < svc.start || ymd > svc.end) return false;
+  return svc.days[gtfsWd] === 1;
+}
+
+function encodeDayBitmaskHex(boolArray) {
+  let hex = '';
+  for (let i = 0; i < boolArray.length; i += 4) {
+    let nibble = 0;
+    for (let b = 0; b < 4 && i + b < boolArray.length; b++) {
+      if (boolArray[i + b]) nibble |= 1 << b;
+    }
+    hex += nibble.toString(16);
+  }
+  return hex;
+}
+
 function detectCityForBybus(text) {
   const t = text.toLowerCase();
   // Check smaller cities first so street names like "Aalborgvej" never misclassify them as Aalborg
@@ -516,6 +554,7 @@ async function main() {
 
   const indexRoutes = [];
   const stopToRouteIds = new Map();
+  const feedDays = buildFeedDaysList(feedStart, feedEnd);
 
   for (const route of ntRoutes.values()) {
     // Filter out any trips with no stop_times
@@ -685,6 +724,20 @@ async function main() {
     const nightKeyword = categories.includes('natbus') ? ' natbus nat' : '';
     const teleKeyword = meta.isTele ? ' telebus bestil flex' : '';
 
+    // Compute daily operating bitmasks across the full GTFS feed window (includes school days, holidays & weekends)
+    const activeServiceIdsAll = [...new Set(validTrips.map((t) => t.serviceId))];
+    const activeServiceIdsNight = [...new Set(validTrips.filter((t) => t.stops[0] && t.stops[0].mins >= 24 * 60).map((t) => t.serviceId))];
+
+    const runMask = encodeDayBitmaskHex(
+      feedDays.map(({ ymd, gtfsWd }) => activeServiceIdsAll.some((sid) => isServiceActiveOnYmd(services.get(sid), ymd, gtfsWd)))
+    );
+    const nightRunMask =
+      meta.category === 'xbus' && hasNightTrips
+        ? encodeDayBitmaskHex(
+            feedDays.map(({ ymd, gtfsWd }) => activeServiceIdsNight.some((sid) => isServiceActiveOnYmd(services.get(sid), ymd, gtfsWd)))
+          )
+        : undefined;
+
     indexRoutes.push({
       id: route.id,
       shortName: route.shortName,
@@ -698,6 +751,8 @@ async function main() {
       summary,
       tripCount: validTrips.length,
       dirCount: directions.length,
+      runMask,
+      ...(nightRunMask ? { nightRunMask } : {}),
       search: `${route.shortName} ${meta.area} ${meta.subtype}${nightKeyword}${teleKeyword} ${summary} ${headsigns.join(' ')} ${searchStops}`.toLowerCase(),
     });
   }

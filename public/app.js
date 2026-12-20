@@ -48,6 +48,8 @@ const state = {
   index: null,
   activeCategory: 'all',
   areaFilter: { bybus: 'all', regional: 'all', lokal: 'all', xbus: 'all', natbus: 'all' },
+  onlyRunning: false,
+  filterDate: null, // Date object (defaults to today)
   searchQuery: '',
   favorites: new Set(),
   routeCache: new Map(),
@@ -109,7 +111,13 @@ const els = {
   nearbyRadiusChips: document.getElementById('nearbyRadiusChips'),
   nearbyStatus: document.getElementById('nearbyStatus'),
   nearbyGrid: document.getElementById('nearbyGrid'),
-  catTabs: document.querySelectorAll('.cat-tab'),
+  catTabs: document.querySelectorAll('.cat-tab[data-category]'),
+  onlyRunningBtn: document.getElementById('onlyRunningBtn'),
+  onlyRunningBtnText: document.getElementById('onlyRunningBtnText'),
+  runningDateWrap: document.getElementById('runningDateWrap'),
+  runningDateLabel: document.getElementById('runningDateLabel'),
+  runningDateInput: document.getElementById('runningDateInput'),
+  runningFilterBanner: document.getElementById('runningFilterBanner'),
   favoritesSection: document.getElementById('favoritesSection'),
   favoritesGrid: document.getElementById('favoritesGrid'),
   favCount: document.getElementById('favCount'),
@@ -193,6 +201,122 @@ function isSameCalendarDay(a, b) {
     a.getMonth() === b.getMonth() &&
     a.getDate() === b.getDate()
   );
+}
+
+function getTodayNoon() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+}
+
+function getFeedDayOffset(date, feedStart) {
+  if (!date || !feedStart) return -1;
+  const startUtc = Date.UTC(
+    Number(feedStart.slice(0, 4)),
+    Number(feedStart.slice(4, 6)) - 1,
+    Number(feedStart.slice(6, 8))
+  );
+  const targetUtc = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.round((targetUtc - startUtc) / 86400000);
+}
+
+function isBitSetInHexMask(hexMask, dayIdx) {
+  if (!hexMask || dayIdx < 0) return true;
+  const charIdx = Math.floor(dayIdx / 4);
+  if (charIdx >= hexMask.length) return true;
+  const nibble = parseInt(hexMask[charIdx], 16);
+  if (Number.isNaN(nibble)) return true;
+  return (nibble & (1 << (dayIdx % 4))) !== 0;
+}
+
+function isFilterDateInFeedWindow() {
+  if (!state.index || !state.filterDate) return false;
+  const ymd = toYYYYMMDD(state.filterDate);
+  return ymd >= state.index.feedStart && ymd <= state.index.feedEnd;
+}
+
+function routeRunsOnFilterDate(route, cat = null) {
+  if (!state.onlyRunning || !state.index || !state.filterDate) return true;
+  if (!isFilterDateInFeedWindow()) return true;
+  const dayIdx = getFeedDayOffset(state.filterDate, state.index.feedStart);
+  if (cat === 'natbus' && route.nightRunMask) {
+    return isBitSetInHexMask(route.nightRunMask, dayIdx);
+  }
+  return isBitSetInHexMask(route.runMask, dayIdx);
+}
+
+function syncRunningFilterUI(matchingTotal = null, allTotal = null) {
+  if (!els.onlyRunningBtn) return;
+  const today = getTodayNoon();
+  const date = state.filterDate || today;
+  const isToday = isSameCalendarDay(date, today);
+  const shortDate = date.toLocaleDateString('da-DK', { weekday: 'short', day: 'numeric', month: 'short' });
+
+  els.onlyRunningBtn.classList.toggle('active', state.onlyRunning);
+  els.onlyRunningBtn.setAttribute('aria-pressed', String(state.onlyRunning));
+  els.onlyRunningBtnText.textContent = !state.onlyRunning || isToday ? 'Kører i dag' : `Kører ${shortDate}`;
+
+  if (els.runningDateWrap) {
+    els.runningDateWrap.hidden = !state.onlyRunning;
+    if (els.runningDateLabel) {
+      els.runningDateLabel.textContent = isToday ? 'Skift dag' : shortDate;
+    }
+    if (els.runningDateInput) {
+      els.runningDateInput.value = toInputDate(date);
+    }
+  }
+
+  if (!els.runningFilterBanner) return;
+  if (!state.onlyRunning || !state.index) {
+    els.runningFilterBanner.hidden = true;
+    return;
+  }
+
+  els.runningFilterBanner.hidden = false;
+  const inWindow = isFilterDateInFeedWindow();
+  els.runningFilterBanner.classList.toggle('is-warn', !inWindow);
+  els.runningFilterBanner.innerHTML = '';
+
+  const text = document.createElement('span');
+  if (!inWindow) {
+    text.textContent = `Datoen ${formatDateDa(date)} ligger uden for GTFS-perioden (${formatShortDateDa(
+      state.index.feedStart
+    )} – ${formatShortDateDa(state.index.feedEnd)}), så alle linjer vises.`;
+  } else {
+    const shown = matchingTotal ?? 0;
+    const total = allTotal ?? state.index.routes.length;
+    const hidden = Math.max(0, total - shown);
+    text.textContent = `Viser kun linjer der kører ${formatDateDa(date)} (${shown} af ${total} linjer · ${hidden} kører ikke)`;
+  }
+  els.runningFilterBanner.appendChild(text);
+
+  const actions = document.createElement('div');
+  actions.className = 'running-banner-actions';
+
+  if (!isToday) {
+    const todayBtn = document.createElement('button');
+    todayBtn.type = 'button';
+    todayBtn.className = 'running-banner-btn';
+    todayBtn.textContent = 'I dag';
+    todayBtn.addEventListener('click', () => {
+      state.filterDate = getTodayNoon();
+      renderOverview();
+      if (state.nearbyOpen) renderNearbySection();
+    });
+    actions.appendChild(todayBtn);
+  }
+
+  const showAllBtn = document.createElement('button');
+  showAllBtn.type = 'button';
+  showAllBtn.className = 'running-banner-btn';
+  showAllBtn.textContent = 'Vis alle';
+  showAllBtn.addEventListener('click', () => {
+    state.onlyRunning = false;
+    renderOverview();
+    if (state.nearbyOpen) renderNearbySection();
+  });
+  actions.appendChild(showAllBtn);
+
+  els.runningFilterBanner.appendChild(actions);
 }
 
 function getGtfsWeekdayIndex(date) {
@@ -696,6 +820,7 @@ function getSearchSuggestions(rawQuery) {
   // Score routes
   const scoredRoutes = [];
   for (const route of state.index.routes) {
+    if (!routeRunsOnFilterDate(route)) continue;
     const s = scoreRouteSuggestion(route, q, tokens);
     if (s > 0) {
       scoredRoutes.push({
@@ -920,16 +1045,21 @@ function renderOverview() {
   const routes = state.index.routes;
   const q = state.searchQuery.trim();
 
-  // Filter by search first so counts reflect active search
+  // Filter by search first, then by "Kører i dag" operating calendar if active
   const searchMatched = routes.filter((r) => matchesSearch(r, q));
+  const runningMatched = searchMatched.filter((r) => routeRunsOnFilterDate(r));
 
-  document.getElementById('count-all').textContent = searchMatched.length;
+  syncRunningFilterUI(runningMatched.length, searchMatched.length);
+
+  document.getElementById('count-all').textContent = runningMatched.length;
   for (const cat of CATEGORY_ORDER) {
-    document.getElementById(`count-${cat}`).textContent = searchMatched.filter((r) => routeMatchesCategory(r, cat)).length;
+    document.getElementById(`count-${cat}`).textContent = searchMatched.filter(
+      (r) => routeMatchesCategory(r, cat) && routeRunsOnFilterDate(r, cat)
+    ).length;
   }
 
-  // Favorites section (shown when there are favorites matching search)
-  const favRoutes = searchMatched.filter((r) => state.favorites.has(r.id));
+  // Favorites section (shown when there are favorites matching search + active day filter)
+  const favRoutes = runningMatched.filter((r) => state.favorites.has(r.id));
   if (favRoutes.length > 0 && state.activeCategory === 'all') {
     els.favoritesSection.hidden = false;
     els.favCount.textContent = `${favRoutes.length} ${favRoutes.length === 1 ? 'linje' : 'linjer'}`;
@@ -947,7 +1077,7 @@ function renderOverview() {
   let totalRendered = 0;
 
   for (const cat of visibleCategories) {
-    const catRoutesAll = searchMatched.filter((r) => routeMatchesCategory(r, cat));
+    const catRoutesAll = searchMatched.filter((r) => routeMatchesCategory(r, cat) && routeRunsOnFilterDate(r, cat));
     if (catRoutesAll.length === 0) continue;
 
     const meta = CATEGORY_META[cat];
@@ -1112,7 +1242,7 @@ function computeNearbyRoutes(lat, lon, radiusMeters) {
     for (const rIdx of rIdxs) {
       const rid = geoRoutes[rIdx];
       const route = routeById.get(rid);
-      if (!route) continue;
+      if (!route || !routeRunsOnFilterDate(route)) continue;
       const prev = bestPerRoute.get(rid);
       if (!prev || dist < prev.distance) {
         bestPerRoute.set(rid, { route, stopName: sName, distance: dist });
@@ -1677,7 +1807,19 @@ async function openRouteModal(routeId, updateHash = true, options = {}) {
   try {
     const route = await loadRouteData(routeId);
     state.currentRoute = route;
-    state.selectedDate = resolveDayModeDate('today', route, 0);
+    if (state.onlyRunning && state.filterDate && !isSameCalendarDay(state.filterDate, getTodayNoon())) {
+      state.dayMode = 'custom';
+      state.selectedDate = new Date(
+        state.filterDate.getFullYear(),
+        state.filterDate.getMonth(),
+        state.filterDate.getDate(),
+        12,
+        0,
+        0
+      );
+    } else {
+      state.selectedDate = resolveDayModeDate('today', route, 0);
+    }
 
     // Show "Kun natafgange" toggle on Xbus routes that also run at night
     const showNightToggle = route.category === 'xbus' && Boolean(route.hasNightTrips);
@@ -2410,13 +2552,45 @@ function bindEvents() {
   els.resetFiltersBtn.addEventListener('click', () => {
     state.searchQuery = '';
     state.activeCategory = 'all';
+    state.onlyRunning = false;
+    state.filterDate = getTodayNoon();
     state.areaFilter = { bybus: 'all', regional: 'all', lokal: 'all', xbus: 'all', natbus: 'all' };
     els.searchInput.value = '';
     els.clearSearchBtn.hidden = true;
     closeSearchSuggestions();
     els.catTabs.forEach((t) => t.classList.toggle('active', t.dataset.category === 'all'));
     renderOverview();
+    if (state.nearbyOpen) renderNearbySection();
   });
+
+  // "Kører i dag" operating-day filter button + date picker
+  if (els.onlyRunningBtn) {
+    els.onlyRunningBtn.addEventListener('click', () => {
+      state.onlyRunning = !state.onlyRunning;
+      if (!state.filterDate) state.filterDate = getTodayNoon();
+      renderOverview();
+      if (state.nearbyOpen) renderNearbySection();
+    });
+  }
+
+  if (els.runningDateInput) {
+    els.runningDateInput.addEventListener('click', () => {
+      if (typeof els.runningDateInput.showPicker === 'function') {
+        try {
+          els.runningDateInput.showPicker();
+        } catch {
+          // ignore if browser already opened native picker
+        }
+      }
+    });
+    els.runningDateInput.addEventListener('change', (e) => {
+      if (!e.target.value) return;
+      state.filterDate = parseInputDate(e.target.value);
+      state.onlyRunning = true;
+      renderOverview();
+      if (state.nearbyOpen) renderNearbySection();
+    });
+  }
 
   // GPS "Nær mig"
   els.nearMeBtn.addEventListener('click', () => {
@@ -2479,6 +2653,16 @@ function bindEvents() {
       syncDayControls();
       renderTimetable();
     });
+  });
+
+  els.modalDateInput.addEventListener('click', () => {
+    if (typeof els.modalDateInput.showPicker === 'function') {
+      try {
+        els.modalDateInput.showPicker();
+      } catch {
+        // ignore if browser already opened native picker
+      }
+    }
   });
 
   els.modalDateInput.addEventListener('change', (e) => {
@@ -2556,6 +2740,12 @@ async function init() {
     const res = await fetch('data/index.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     state.index = await res.json();
+    state.filterDate = getTodayNoon();
+    if (els.runningDateInput) {
+      els.runningDateInput.min = toInputDate(parseYYYYMMDD(state.index.feedStart));
+      els.runningDateInput.max = toInputDate(parseYYYYMMDD(state.index.feedEnd));
+      els.runningDateInput.value = toInputDate(state.filterDate);
+    }
     buildSearchSuggestionIndex(state.index.routes);
 
     els.feedValidity.textContent = `GTFS gyldig ${formatShortDateDa(state.index.feedStart)} – ${formatShortDateDa(
