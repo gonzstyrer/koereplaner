@@ -165,14 +165,10 @@ const SUPPLEMENTAL_NT_ROUTES = [
     badge: 'Sommer',
     summary: 'Trekantsruten (bus – tog – skib): Hobro – Handest – Mariager – Hobro',
     operatingDays: 'Sommersæson (primo juni – ultimo august)',
-    phone: '35 11 35 39',
     notice:
-      'Bemærk: Rute 470 (Trekantsruten) kører kun i sommersæsonen (primo juni – ultimo august) som rundtur med bus (Hobro–Handest), veterantog (Handest–Mariager) og skibet Svanen (Mariager–Hobro). Billet købes online hos FjordTours.',
+      'Bemærk: Rute 470 (Trekantsruten) kører kun i sommersæsonen (primo juni – ultimo august) som rundtur med bus (Hobro–Handest), veterantog (Handest–Mariager) og skibet Svanen (Mariager–Hobro). Bestilling og køb af billet samt links til seværdigheder findes under "NT info & tekst ↗" øverst.',
     pdfUrl: null,
-    externalLinks: [
-      { label: 'Fartplan & billet (FjordTours)', url: 'https://www.fjordtours.dk/mariager-fjord/fartplan-trekantsruten/' },
-      { label: 'Mariager-Handest Veteranjernbane', url: 'https://mhvj.eu/koereplanen-for-2026/' },
-    ],
+    externalLinks: [],
     bidirectional: true,
     stops: [
       { lat: 56.63818, lon: 9.80038, name: 'Hobro Havn (Søndre Kajgade 10)' },

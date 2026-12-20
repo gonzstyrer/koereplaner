@@ -2255,8 +2255,7 @@ function renderSelectedStopSummary(dir, activeTrips, isToday, nowMins) {
 }
 
 function renderSupplementalTimetable(route, dir) {
-  els.modalOperatorBar.hidden = true;
-  els.modalOperatorBar.innerHTML = '';
+  renderOperatorBar(route, []);
   els.selectedStopBar.hidden = true;
   renderGpsStatusBar(dir);
   els.modalDateInfo.textContent = `${route.operatingDays || route.subtype || ''} · Kilde: ntrejse.dk`;

@@ -962,7 +962,7 @@ async function main() {
     if (!fs.existsSync(routePath)) continue;
     const routeData = JSON.parse(fs.readFileSync(routePath, 'utf8'));
 
-    if (routeData.isSupplemental || routeData.badge === 'Midttrafik') {
+    if ((routeData.isSupplemental && idxRoute.id !== 'nt_470') || routeData.badge === 'Midttrafik') {
       report.withoutOperators++;
       continue;
     }
@@ -1036,6 +1036,7 @@ async function main() {
               .filter((l) => l && l.url)
               .map((l) => ({ label: String(l.linkText || l.url).trim(), url: String(l.url).trim() }))
           : [];
+        const routeSearch = encodeURIComponent(idxRoute.shortName || it.routeNumber || '');
         routeData.ntInfo = {
           sid: String(it.sid || '').trim(),
           title,
@@ -1044,7 +1045,9 @@ async function main() {
           bottomText,
           phone,
           outboundLinks,
-          ntUrl: 'https://www.ntrejse.dk/din-rejse/find-din-koereplan',
+          ntUrl: routeSearch
+            ? `https://www.ntrejse.dk/din-rejse/find-din-koereplan#/?view=koereplaner&search=${routeSearch}&exactMatch=1`
+            : 'https://www.ntrejse.dk/din-rejse/find-din-koereplan',
         };
       }
     }
@@ -1136,7 +1139,16 @@ async function main() {
     }
 
     if (!DRY_RUN) {
-      fs.writeFileSync(routePath, JSON.stringify(routeData), 'utf8');
+      const payload = JSON.stringify(routeData);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          fs.writeFileSync(routePath, payload, 'utf8');
+          break;
+        } catch (err) {
+          if (attempt === 4) throw err;
+          await new Promise((r) => setTimeout(r, 40 * (attempt + 1)));
+        }
+      }
     }
 
     report.routes.push({
