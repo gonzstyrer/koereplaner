@@ -1046,7 +1046,7 @@ async function main() {
           phone,
           outboundLinks,
           ntUrl: routeSearch
-            ? `https://www.ntrejse.dk/din-rejse/find-din-koereplan#/?view=koereplaner&search=${routeSearch}&exactMatch=1`
+            ? `https://www.ntrejse.dk/din-rejse/find-din-koereplan#ext=${MODULE_ID}:/?view=koereplaner&search=${routeSearch}&exactMatch=1`
             : 'https://www.ntrejse.dk/din-rejse/find-din-koereplan',
         };
       }
