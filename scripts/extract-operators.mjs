@@ -1014,15 +1014,27 @@ async function main() {
     delete routeData.operators;
     delete routeData.operatorMode;
     delete routeData.pdfUrl;
+    delete routeData.ntUrl;
     delete routeData.ntInfo;
     for (const dir of routeData.directions) {
       for (const tr of dir.trips) delete tr.o;
     }
 
+    const ntItem = match?.entry?.item || null;
+    const routeSearch = encodeURIComponent(ntItem?.routeNumber || idxRoute.shortName || '');
+    const directNtUrl =
+      ntItem && routeSearch
+        ? `https://www.ntrejse.dk/din-rejse/find-din-koereplan#ext=${MODULE_ID}:/?view=koereplaner&search=${routeSearch}&exactMatch=1`
+        : null;
+
+    if (directNtUrl) {
+      routeData.ntUrl = directNtUrl;
+    }
+
     if (pdfUrl) {
       routeData.pdfUrl = pdfUrl;
-    } else if (match?.entry?.item) {
-      const it = match.entry.item;
+    } else if (ntItem) {
+      const it = ntItem;
       const det = match.entry.detail || {};
       const topText = String(it.topText || '').replace(/\r\n/g, '\n').trim();
       const bottomText = String(it.bottomText || '').replace(/\r\n/g, '\n').trim();
@@ -1036,7 +1048,6 @@ async function main() {
               .filter((l) => l && l.url)
               .map((l) => ({ label: String(l.linkText || l.url).trim(), url: String(l.url).trim() }))
           : [];
-        const routeSearch = encodeURIComponent(idxRoute.shortName || it.routeNumber || '');
         routeData.ntInfo = {
           sid: String(it.sid || '').trim(),
           title,
@@ -1045,9 +1056,7 @@ async function main() {
           bottomText,
           phone,
           outboundLinks,
-          ntUrl: routeSearch
-            ? `https://www.ntrejse.dk/din-rejse/find-din-koereplan#ext=${MODULE_ID}:/?view=koereplaner&search=${routeSearch}&exactMatch=1`
-            : 'https://www.ntrejse.dk/din-rejse/find-din-koereplan',
+          ntUrl: directNtUrl || 'https://www.ntrejse.dk/din-rejse/find-din-koereplan',
         };
       }
     }

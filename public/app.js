@@ -2077,7 +2077,8 @@ function closeNtInfoModal() {
 function renderOperatorBar(route, activeTrips = []) {
   const ops = route && Array.isArray(route.operators) ? route.operators : [];
   const hasNtInfo = Boolean(route && route.ntInfo);
-  if (ops.length === 0 && route?.badge !== 'Midttrafik' && !hasNtInfo) {
+  const hasNtUrl = Boolean(route && route.ntUrl && route.badge !== 'Midttrafik');
+  if (ops.length === 0 && route?.badge !== 'Midttrafik' && !hasNtInfo && !hasNtUrl) {
     els.modalOperatorBar.hidden = true;
     els.modalOperatorBar.innerHTML = '';
     return;
@@ -2160,24 +2161,42 @@ function renderOperatorBar(route, activeTrips = []) {
 
   els.modalOperatorBar.appendChild(content);
 
-  if (route.pdfUrl) {
-    const pdfLink = document.createElement('a');
-    pdfLink.className = 'operator-pdf-link';
-    pdfLink.href = route.pdfUrl;
-    pdfLink.target = '_blank';
-    pdfLink.rel = 'noopener noreferrer';
-    pdfLink.textContent = route.badge === 'Midttrafik' ? 'Midttrafik ↗' : 'NT PDF ↗';
-    pdfLink.title =
-      route.badge === 'Midttrafik' ? 'Åbn køreplaner hos Midttrafik' : 'Åbn officiel PDF-køreplan hos NT';
-    els.modalOperatorBar.appendChild(pdfLink);
-  } else if (hasNtInfo) {
-    const infoBtn = document.createElement('button');
-    infoBtn.type = 'button';
-    infoBtn.className = 'operator-pdf-link';
-    infoBtn.textContent = 'NT info & tekst ↗';
-    infoBtn.title = 'Læs fuld telebus-tekst, veje, bestillingstider og ferieplan fra NT';
-    infoBtn.addEventListener('click', () => openNtInfoModal(route));
-    els.modalOperatorBar.appendChild(infoBtn);
+  if (route.pdfUrl || hasNtInfo || hasNtUrl) {
+    const linksWrap = document.createElement('div');
+    linksWrap.className = 'operator-bar-links';
+
+    if (hasNtUrl && !hasNtInfo) {
+      const ntLink = document.createElement('a');
+      ntLink.className = 'operator-pdf-link';
+      ntLink.href = route.ntUrl;
+      ntLink.target = '_blank';
+      ntLink.rel = 'noopener noreferrer';
+      ntLink.textContent = 'ntrejse.dk ↗';
+      ntLink.title = 'Åbn denne rute direkte på ntrejse.dk';
+      linksWrap.appendChild(ntLink);
+    }
+
+    if (route.pdfUrl) {
+      const pdfLink = document.createElement('a');
+      pdfLink.className = 'operator-pdf-link';
+      pdfLink.href = route.pdfUrl;
+      pdfLink.target = '_blank';
+      pdfLink.rel = 'noopener noreferrer';
+      pdfLink.textContent = route.badge === 'Midttrafik' ? 'Midttrafik ↗' : 'NT PDF ↗';
+      pdfLink.title =
+        route.badge === 'Midttrafik' ? 'Åbn køreplaner hos Midttrafik' : 'Åbn officiel PDF-køreplan hos NT';
+      linksWrap.appendChild(pdfLink);
+    } else if (hasNtInfo) {
+      const infoBtn = document.createElement('button');
+      infoBtn.type = 'button';
+      infoBtn.className = 'operator-pdf-link';
+      infoBtn.textContent = 'NT info & tekst ↗';
+      infoBtn.title = 'Læs fuld telebus-tekst, veje, bestillingstider og ferieplan fra NT';
+      infoBtn.addEventListener('click', () => openNtInfoModal(route));
+      linksWrap.appendChild(infoBtn);
+    }
+
+    els.modalOperatorBar.appendChild(linksWrap);
   }
 }
 
