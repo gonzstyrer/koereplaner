@@ -1197,6 +1197,18 @@ body.modal-open {
   font-size: 1.4rem;
   font-weight: 900;
   flex-shrink: 0;
+  text-decoration: none;
+  position: relative;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.modal-route-badge.has-map-link {
+  cursor: pointer;
+}
+
+.modal-route-badge.has-map-link:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.16);
 }
 
 .modal-title-text {

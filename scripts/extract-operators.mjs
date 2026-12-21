@@ -1015,6 +1015,7 @@ async function main() {
     delete routeData.operatorMode;
     delete routeData.pdfUrl;
     delete routeData.ntUrl;
+    delete routeData.mapUrl;
     delete routeData.ntInfo;
     for (const dir of routeData.directions) {
       for (const tr of dir.trips) delete tr.o;
@@ -1029,6 +1030,21 @@ async function main() {
 
     if (directNtUrl) {
       routeData.ntUrl = directNtUrl;
+    }
+
+    const firstMapToken = match?.entry?.detail?.routeMaps?.[0]?.token;
+    if (firstMapToken) {
+      try {
+        const mapObj = JSON.parse(Buffer.from(firstMapToken, 'base64').toString('utf8'));
+        if (mapObj && mapObj.id) {
+          const host = String(mapObj.host || 'https://nt.vidi.gc2.io').replace(/:+$/, '');
+          const db = mapObj.database || 'nt';
+          const cfgPart = mapObj.config ? `&config=${encodeURIComponent(mapObj.config)}` : '';
+          routeData.mapUrl = `${host}/app/${db}/?state=${encodeURIComponent(mapObj.id)}${cfgPart}&tmpl=embed.tmpl&sig=none&bur=none&bra=none`;
+        }
+      } catch {
+        // ignore invalid map token
+      }
     }
 
     if (pdfUrl) {

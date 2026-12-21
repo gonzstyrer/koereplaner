@@ -1,9 +1,9 @@
-const CACHE_NAME = 'nt-koereplaner-v18';
+const CACHE_NAME = 'nt-koereplaner-v20';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=20',
-  './app.js?v=21',
+  './styles.css?v=22',
+  './app.js?v=22',
   './manifest.webmanifest',
   './icon.svg',
   './icon-180.png',

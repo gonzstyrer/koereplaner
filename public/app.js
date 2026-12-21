@@ -1857,7 +1857,16 @@ async function openRouteModal(routeId, updateHash = true, options = {}) {
 
     // Header
     els.modalRouteBadge.textContent = route.shortName;
-    els.modalRouteBadge.className = `modal-route-badge ${getBadgeClass(route)}`;
+    els.modalRouteBadge.className = `modal-route-badge ${getBadgeClass(route)}${route.mapUrl ? ' has-map-link' : ''}`;
+    if (route.mapUrl) {
+      els.modalRouteBadge.href = route.mapUrl;
+      els.modalRouteBadge.title = 'Klik for at åbne rutekort solo i ny fane';
+      els.modalRouteBadge.setAttribute('aria-label', `Linje ${route.shortName} – åbn rutekort`);
+    } else {
+      els.modalRouteBadge.removeAttribute('href');
+      els.modalRouteBadge.removeAttribute('title');
+      els.modalRouteBadge.removeAttribute('aria-label');
+    }
     els.modalRouteTitle.textContent = route.summary || `Linje ${route.shortName}`;
 
     if (route.badge) {
